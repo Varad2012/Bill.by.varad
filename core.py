@@ -4,8 +4,28 @@ import io
 import json
 import os
 import sqlite3
+import sys
+import types
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
+
+# Some Android builds of Pillow lack the colour-profile module that fpdf2
+# imports. A small stand-in lets PDF export work without it.
+try:
+    from PIL import _imagingcms
+except ImportError:
+    import PIL
+
+    class _CmsError(Exception):
+        pass
+
+    def _no_profile(*args, **kwargs):
+        raise _CmsError("colour profiles are not available")
+
+    stub = types.ModuleType("PIL.ImageCms")
+    stub.PyCMSError = _CmsError
+    stub.getOpenProfile = _no_profile
+    sys.modules["PIL.ImageCms"] = PIL.ImageCms = stub
 
 from fpdf import FPDF
 
