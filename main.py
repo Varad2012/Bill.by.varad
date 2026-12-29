@@ -90,22 +90,26 @@ def main(page: ft.Page):
 
     def editor(inv=None):
         inv = inv or {"type": "Invoice", "status": "Unpaid", "date": date.today().strftime("%d-%m-%Y"),
-                      "customer": "", "phone": "", "gst": "18", "discount": "0", "items": []}
+                      "customer": "", "phone": "", "gst": "0", "discount": "0", "items": []}
         items = [dict(i) for i in inv["items"]]
         kind = ft.Dropdown(label="Type", value=inv["type"],
                            options=[ft.DropdownOption("Invoice"), ft.DropdownOption("Bill")])
-        fields = {k: ft.TextField(label=label, value=inv[k]) for k, label in [
-            ("customer", "Customer / party name"), ("phone", "Phone"), ("date", "Date"),
+        fields = {k: ft.TextField(label=label, value=inv.get(k, "")) for k, label in [
+            ("number", "Invoice no. (blank = automatic)"),
+            ("customer", "Customer / party name"), ("address", "Billing address"),
+            ("ship_to", "Shipping address (blank = same)"),
+            ("phone", "Phone"), ("date", "Date"),
             ("discount", "Discount %"), ("gst", "GST %")]}
         name = ft.TextField(label="Item", width=220)
         qty = ft.TextField(label="Qty", value="1", width=80)
         rate = ft.TextField(label="Rate ₹", width=120)
+        unit = ft.TextField(label="Unit", value="Nos.", width=90)
         item_list = ft.Column()
 
         def draw():
             item_list.controls = [ft.ListTile(
                 title=ft.Text(i["name"]),
-                subtitle=ft.Text(f"{i['qty']} × ₹{i['rate']}"),
+                subtitle=ft.Text(f"{i['qty']} {i.get('unit', 'Nos.')} × ₹{i['rate']}"),
                 trailing=ft.IconButton(ft.Icons.CLOSE, on_click=lambda e, n=n: (items.pop(n), draw())),
             ) for n, i in enumerate(items)]
             page.update()
@@ -120,7 +124,8 @@ def main(page: ft.Page):
         def add(e):
             if not (name.value.strip() and valid(qty.value) and valid(rate.value)):
                 return toast("Enter item name, quantity and rate")
-            items.append({"name": name.value.strip(), "qty": qty.value.strip(), "rate": rate.value.strip()})
+            items.append({"name": name.value.strip(), "qty": qty.value.strip(), "rate": rate.value.strip(),
+                          "unit": unit.value.strip() or "Nos."})
             name.value, qty.value, rate.value = "", "1", ""
             draw()
 
@@ -135,7 +140,7 @@ def main(page: ft.Page):
             toast("Saved")
 
         show(kind, *fields.values(),
-             ft.Row([name, qty, rate, ft.Button("Add item", on_click=add)], wrap=True),
+             ft.Row([name, qty, unit, rate, ft.Button("Add item", on_click=add)], wrap=True),
              item_list, ft.Button("Save", icon=ft.Icons.SAVE, on_click=save))
         draw()
 
@@ -157,7 +162,10 @@ def main(page: ft.Page):
             except Exception as ex:
                 toast(f"Could not load logo: {ex}")
 
-        fields = {k: ft.TextField(label=k.upper() if k == "gstin" else k.title(), value=v)
+        labels = {"gstin": "GSTIN", "ifsc": "IFSC code", "account": "Account number",
+                  "bank": "Bank name"}
+        fields = {k: ft.TextField(label=labels.get(k, k.title()), value=v,
+                                  multiline=k in ("address", "terms"))
                   for k, v in company.items()}
 
         def save(e):
